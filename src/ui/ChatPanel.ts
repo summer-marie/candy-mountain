@@ -22,7 +22,7 @@ export function mountChatPanel(
   // Create DOM structure
   const wrapper = document.createElement("div");
   wrapper.style.cssText = `
-    position: fixed;
+    position: absolute;
     bottom: 1rem;
     right: 1rem;
     z-index: 1000;
@@ -66,7 +66,7 @@ export function mountChatPanel(
   // Panel
   const panel = document.createElement("div");
   panel.style.cssText = `
-    position: fixed;
+    position: absolute;
     bottom: 0;
     right: 0;
     width: min(25rem, 90vw);
@@ -261,8 +261,14 @@ export function mountChatPanel(
   function sendMessage() {
     const text = input.value.trim();
     if (text.length === 0) return;
-    net.send({ t: "chat", text });
-    input.value = "";
+    
+    try {
+      net.send({ t: "chat", text });
+      input.value = "";
+      console.log("[ChatPanel] Sent message:", text);
+    } catch (error) {
+      console.error("[ChatPanel] Failed to send message:", error);
+    }
   }
 
   // Event listeners
@@ -278,6 +284,7 @@ export function mountChatPanel(
 
   // Network handlers
   function onHistory(msgs: ChatMessage[]) {
+    console.log(`[ChatPanel] Received history with ${msgs.length} messages`);
     // Clear existing messages and render last 10 from history
     messagesContainer.innerHTML = "";
     messages.length = 0;
@@ -289,6 +296,7 @@ export function mountChatPanel(
   }
 
   function onChat(msg: ChatMessage) {
+    console.log("[ChatPanel] Received chat message:", msg);
     messages.push(msg);
     renderMessage(msg);
     // Keep only last 100 messages in memory
