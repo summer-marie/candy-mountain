@@ -6,6 +6,7 @@ import { drawPortal } from "./portalfx";
 import { tintedSheet, drawDrifter } from "./sprite";
 
 const DRIFTER_SCALE = 0.7; // 68px cell -> ~48px on screen at 1x
+const ENABLE_NAME_BUBBLES = false; // Toggle to true when bubble design is ready
 
 // Deterministic starfield so it does not swim between frames.
 const STARS = Array.from({ length: 140 }, (_, i) => {
@@ -128,7 +129,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, world: ClientWorld, ass
     const sheet = tintedSheet(assets.drifter, r.cosmetics.hue);
     drawDrifter(ctx, sheet, r.facing, r.moving, px, py, scale, tMs);
     drawFlair(ctx, r.cosmetics, px, py, scale, r.facing, tMs);
-    drawNameBubble(ctx, r.name, px, py, scale);
+    if (ENABLE_NAME_BUBBLES) drawNameBubble(ctx, r.name, px, py, scale);
   }
 
   // self
@@ -136,5 +137,5 @@ export function drawScene(ctx: CanvasRenderingContext2D, world: ClientWorld, ass
   const selfSheet = tintedSheet(assets.drifter, world.selfCosmetics.hue);
   drawDrifter(ctx, selfSheet, world.self.facing, world.self.moving, spx, spy, scale, tMs);
   drawFlair(ctx, world.selfCosmetics, spx, spy, scale, world.self.facing, tMs);
-  drawNameBubble(ctx, world.self.name, spx, spy, scale);
+  if (ENABLE_NAME_BUBBLES) drawNameBubble(ctx, world.self.name, spx, spy, scale);
 }
