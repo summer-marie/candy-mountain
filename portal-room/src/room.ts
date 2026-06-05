@@ -2,7 +2,7 @@ import type { Env } from "./index";
 import type { Player, PlayerId, RoomState, Cosmetics, Facing, Flair } from "../../src/game/types";
 import { ROOM_CONFIG } from "../../src/game/config";
 import { tick } from "../../src/game/reducer";
-import { encode, decode, type ClientMsg, type PlayerWire, type ServerMsg } from "../../src/protocol";
+import { encode, decode, sanitizeChatText, type ClientMsg, type PlayerWire, type ServerMsg, type ChatMessage } from "../../src/protocol";
 import { todaysLink } from "./links";
 import { generateCandidates, assignName } from "../../src/game/namegen";
 
@@ -11,6 +11,8 @@ const SPAWN_MARGIN = 80;
 const FACINGS: Facing[] = ["up", "down", "left", "right"];
 const FLAIRS: Flair[] = ["antenna", "backpack", "trail", "emblem"];
 const DEFAULT_COSMETICS: Cosmetics = { hue: 0, visorHue: 0, flair: "antenna" };
+const MAX_CHAT_HISTORY = 10;
+const CHAT_RATE_LIMIT_MS = 1000; // 1 msg/sec per player
 
 interface SocketAttachment {
   id: PlayerId;
@@ -53,6 +55,8 @@ export class PortalRoom implements DurableObject {
   private spots: RoomState["spots"] = [];
   private socketFor = new Map<WebSocket, PlayerId>();
   private alarmSet = false;
+  private chatHistory: ChatMessage[] = [];
+  private lastChatAt = new Map<PlayerId, number>();
 
   constructor(private state: DurableObjectState, private env: Env) {
     // In-memory state is lost on hibernation eviction; getWebSockets() is the
@@ -110,6 +114,10 @@ export class PortalRoom implements DurableObject {
       lastInputAt: Date.now(),
     };
     server.send(encode({ t: "welcome", id, spawn, dayId } satisfies ServerMsg));
+    // Send chat history to new player
+    if (this.chatHistory.length > 0) {
+      server.send(encode({ t: "history", messages: this.chatHistory } satisfies ServerMsg));
+    }
     this.ensureAlarm();
 
     return new Response(null, { status: 101, webSocket: client });
@@ -156,6 +164,8 @@ export class PortalRoom implements DurableObject {
       if (Number.isFinite(y)) p.pos.y = Math.max(0, Math.min(ROOM_CONFIG.arenaHeight, y));
       if (FACINGS.includes(msg.facing)) p.facing = msg.facing;
       p.moving = msg.moving === true;
+    } else if (msg.t === "chat") {
+      this.handleChatMessage(id, p.name, msg.text);
     }
   }
 
@@ -171,7 +181,42 @@ export class PortalRoom implements DurableObject {
     if (id) {
       delete this.players[id];
       this.socketFor.delete(ws);
+      this.lastChatAt.delete(id);
     }
+  }
+
+  private handleChatMessage(playerId: PlayerId, playerName: string, rawText: unknown) {
+    // Rate limiting: 1 msg/sec per player
+    const now = Date.now();
+    const lastChat = this.lastChatAt.get(playerId) ?? 0;
+    if (now - lastChat < CHAT_RATE_LIMIT_MS) {
+      return; // silently drop rate-limited messages
+    }
+
+    // Sanitize and validate
+    const text = sanitizeChatText(rawText, 500);
+    if (text.length === 0) return; // ignore empty messages
+
+    // Create message with server timestamp
+    const chatMsg: ChatMessage = {
+      id: crypto.randomUUID(),
+      playerId,
+      name: playerName,
+      text,
+      timestamp: now,
+    };
+
+    // Add to history (keep last 10)
+    this.chatHistory.push(chatMsg);
+    if (this.chatHistory.length > MAX_CHAT_HISTORY) {
+      this.chatHistory = this.chatHistory.slice(-MAX_CHAT_HISTORY);
+    }
+
+    // Update rate limit tracker
+    this.lastChatAt.set(playerId, now);
+
+    // Broadcast to all connected clients
+    this.broadcast(encode({ t: "chat", msg: chatMsg } satisfies ServerMsg));
   }
 
   private ensureAlarm() {
@@ -212,7 +257,12 @@ export class PortalRoom implements DurableObject {
 
       if (result.opened) {
         const link = todaysLink(dayId);
-        if (link) this.broadcast(encode({ t: "open", url: link.url, title: link.title }));
+        if (link) {
+          this.broadcast(encode({ t: "open", url: link.url, title: link.title }));
+          // Clear chat history when portal opens (users complete cooperation ritual)
+          this.chatHistory = [];
+          this.lastChatAt.clear();
+        }
       }
     } finally {
       // Keep ticking while anyone is connected, even if this tick threw.

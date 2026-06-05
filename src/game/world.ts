@@ -35,6 +35,7 @@ export function applyState(world: ClientWorld, players: PlayerWire[], spots: Spo
     if (p.id === world.selfId) {
       // Update self name from server (self position is locally predicted)
       world.self.name = p.name;
+      console.log(`[Candy Mountain] Your screen name: ${p.name}`);
       continue;
     }
     const existing = world.remotes.get(p.id);

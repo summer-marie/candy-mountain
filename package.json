@@ -8,6 +8,8 @@
     "preview": "vite preview",
     "test": "bun test",
     "node-test": "node --test test/namegen.node.test.js",
+    "test:chat": "node --test test/chat.node.test.js",
+    "test:all": "npm run node-test && npm run test:chat",
     "deploy:worker": "cd portal-room && bunx wrangler deploy",
     "deploy:pages": "bun run build && bunx wrangler pages deploy dist --project-name=candy-mountain --commit-dirty=true"
   },
