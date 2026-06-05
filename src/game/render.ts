@@ -70,6 +70,29 @@ function drawFlair(ctx: CanvasRenderingContext2D, c: Cosmetics, px: number, py: 
   }
 }
 
+// Simple name bubble above sprite. Intentionally basic for later restyling.
+function drawNameBubble(ctx: CanvasRenderingContext2D, name: string, px: number, py: number, scale: number) {
+  if (!name) return;
+  const half = 34 * scale;
+  const nameY = py - half - 20 * scale; // Position above sprite and flair
+  
+  ctx.font = `${Math.max(10, scale * 14)}px sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "bottom";
+  
+  // Simple semi-transparent background for readability
+  const metrics = ctx.measureText(name);
+  const pad = 4;
+  const bgWidth = metrics.width + pad * 2;
+  const bgHeight = 14;
+  ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+  ctx.fillRect(px - bgWidth / 2, nameY - bgHeight, bgWidth, bgHeight);
+  
+  // Name text
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(name, px, nameY);
+}
+
 export function drawScene(ctx: CanvasRenderingContext2D, world: ClientWorld, assets: Assets, vw: number, vh: number, tMs: number) {
   const sx = vw / ROOM_CONFIG.arenaWidth;
   const sy = vh / ROOM_CONFIG.arenaHeight;
@@ -105,6 +128,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, world: ClientWorld, ass
     const sheet = tintedSheet(assets.drifter, r.cosmetics.hue);
     drawDrifter(ctx, sheet, r.facing, r.moving, px, py, scale, tMs);
     drawFlair(ctx, r.cosmetics, px, py, scale, r.facing, tMs);
+    drawNameBubble(ctx, r.name, px, py, scale);
   }
 
   // self
@@ -112,4 +136,5 @@ export function drawScene(ctx: CanvasRenderingContext2D, world: ClientWorld, ass
   const selfSheet = tintedSheet(assets.drifter, world.selfCosmetics.hue);
   drawDrifter(ctx, selfSheet, world.self.facing, world.self.moving, spx, spy, scale, tMs);
   drawFlair(ctx, world.selfCosmetics, spx, spy, scale, world.self.facing, tMs);
+  drawNameBubble(ctx, world.self.name, spx, spy, scale);
 }

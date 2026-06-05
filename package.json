@@ -7,6 +7,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "bun test",
+    "node-test": "node --test test/namegen.node.test.js",
     "deploy:worker": "cd portal-room && bunx wrangler deploy",
     "deploy:pages": "bun run build && bunx wrangler pages deploy dist --project-name=candy-mountain --commit-dirty=true"
   },

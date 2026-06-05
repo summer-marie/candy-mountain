@@ -2,6 +2,7 @@ import type { Cosmetics, Facing, PlayerId, Spot } from "./game/types";
 
 export interface PlayerWire {
   id: PlayerId;
+  name: string;
   x: number;
   y: number;
   facing: Facing;

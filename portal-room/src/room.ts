@@ -4,6 +4,7 @@ import { ROOM_CONFIG } from "../../src/game/config";
 import { tick } from "../../src/game/reducer";
 import { encode, decode, type ClientMsg, type PlayerWire, type ServerMsg } from "../../src/protocol";
 import { todaysLink } from "./links";
+import { generateCandidates, assignName } from "../../src/game/namegen";
 
 const TICK_MS = 100; // 10 Hz
 const SPAWN_MARGIN = 80;
@@ -38,6 +39,14 @@ function sanitizeCosmetics(raw: unknown): Cosmetics {
   return { hue, visorHue, flair };
 }
 
+function generateUniqueName(id: PlayerId, existingPlayers: Record<PlayerId, Player>): string {
+  const candidates = generateCandidates(id, 15);
+  const existingNames = new Set(Object.values(existingPlayers).map((p) => p.name));
+  const name = assignName(candidates, existingNames);
+  console.log(`[PortalRoom] Assigned name "${name}" to player ${id}`);
+  return name;
+}
+
 export class PortalRoom implements DurableObject {
   private players: Record<PlayerId, Player> = {};
   private charge = 0;
@@ -51,12 +60,15 @@ export class PortalRoom implements DurableObject {
     // records so reconnected players are not permanently ghosted. Position is
     // not preserved across eviction (would cost a storage write per tick), so
     // players respawn; cosmetics persist via the socket attachment.
+    // Regenerate name on reconnect (names are not persisted).
     for (const ws of this.state.getWebSockets()) {
       const att = ws.deserializeAttachment() as SocketAttachment | null;
       if (!att?.id) continue;
       this.socketFor.set(ws, att.id);
+      const name = generateUniqueName(att.id, this.players);
       this.players[att.id] = {
         id: att.id,
+        name,
         pos: randomSpawn(),
         facing: "down",
         moving: false,
@@ -87,8 +99,10 @@ export class PortalRoom implements DurableObject {
 
     const spawn = randomSpawn();
     const dayId = dayIdNow();
+    const name = generateUniqueName(id, this.players);
     this.players[id] = {
       id,
+      name,
       pos: spawn,
       facing: "down",
       moving: false,
@@ -117,8 +131,10 @@ export class PortalRoom implements DurableObject {
     // the constructor rebuild; covers any reconstruction edge).
     let p = this.players[id];
     if (!p) {
+      const name = generateUniqueName(id, this.players);
       p = {
         id,
+        name,
         pos: randomSpawn(),
         facing: "down",
         moving: false,
@@ -183,6 +199,7 @@ export class PortalRoom implements DurableObject {
 
       const playersWire: PlayerWire[] = Object.values(this.players).map((p) => ({
         id: p.id,
+        name: p.name,
         x: p.pos.x,
         y: p.pos.y,
         facing: p.facing,

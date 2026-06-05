@@ -8,7 +8,7 @@ const DEFAULT_COSMETICS: Cosmetics = { hue: 0, visorHue: 190, flair: "emblem" };
 
 export interface ClientWorld {
   selfId: string | null;
-  self: { x: number; y: number; facing: Facing; moving: boolean };
+  self: { x: number; y: number; facing: Facing; moving: boolean; name: string };
   selfCosmetics: Cosmetics;
   remotes: Map<string, RemotePlayer>;
   spots: Spot[];
@@ -18,7 +18,7 @@ export interface ClientWorld {
 export function createWorld(): ClientWorld {
   return {
     selfId: null,
-    self: { x: ROOM_CONFIG.arenaWidth / 2, y: ROOM_CONFIG.arenaHeight / 2, facing: "down", moving: false },
+    self: { x: ROOM_CONFIG.arenaWidth / 2, y: ROOM_CONFIG.arenaHeight / 2, facing: "down", moving: false, name: "" },
     selfCosmetics: DEFAULT_COSMETICS,
     remotes: new Map(),
     spots: [],
@@ -32,10 +32,14 @@ export function applyState(world: ClientWorld, players: PlayerWire[], spots: Spo
   const seen = new Set<string>();
   for (const p of players) {
     seen.add(p.id);
-    if (p.id === world.selfId) continue; // self is locally predicted
+    if (p.id === world.selfId) {
+      // Update self name from server (self position is locally predicted)
+      world.self.name = p.name;
+      continue;
+    }
     const existing = world.remotes.get(p.id);
     if (existing) {
-      existing.tx = p.x; existing.ty = p.y; existing.facing = p.facing; existing.moving = p.moving; existing.cosmetics = p.cosmetics;
+      existing.name = p.name; existing.tx = p.x; existing.ty = p.y; existing.facing = p.facing; existing.moving = p.moving; existing.cosmetics = p.cosmetics;
     } else {
       world.remotes.set(p.id, { ...p, tx: p.x, ty: p.y });
     }
