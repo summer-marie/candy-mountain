@@ -27,6 +27,7 @@ export function mountChatPanel(
     right: 1rem;
     z-index: 1000;
     pointer-events: none;
+    overflow: hidden;
   `;
 
   // Trigger button
