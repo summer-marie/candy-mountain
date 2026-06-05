@@ -20,10 +20,17 @@ const cosmetics = loadOrCreateCosmetics(localStorage);
 world.selfCosmetics = cosmetics;
 
 let opening: { url: string; start: number } | null = null;
+let connected = false;
 
 const chatHandlers = { onChat: (msg: any) => {}, onHistory: (msgs: any[]) => {} };
 const net = connect({
-  onWelcome: (id, spawn) => { world.selfId = id; world.self.x = spawn.x; world.self.y = spawn.y; net.send({ t: "hello", cosmetics }); },
+  onWelcome: (id, spawn) => { 
+    world.selfId = id; 
+    world.self.x = spawn.x; 
+    world.self.y = spawn.y; 
+    net.send({ t: "hello", cosmetics });
+    connected = true; // Connection ready after welcome handshake
+  },
   onState: (msg) => applyState(world, msg.players, msg.spots, msg.charge),
   onOpen: (url) => { opening = { url, start: performance.now() }; },
   onChat: (msg) => chatHandlers.onChat(msg),
@@ -38,7 +45,7 @@ async function start() {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     stepSelf(world, input.state, dt);
     interpolateRemotes(world);
-    if (now - lastSent > 66) { // ~15 Hz
+    if (connected && now - lastSent > 66) { // ~15 Hz, only send when connected
       lastSent = now;
       net.send({ t: "move", x: world.self.x, y: world.self.y, facing: world.self.facing, moving: world.self.moving });
     }

@@ -13,9 +13,11 @@ export function connect(handlers: NetHandlers): { send: (m: ClientMsg) => void; 
   const url = `${proto}://${location.host}/room`;
   console.log("[Net] Connecting to:", url);
   const ws = new WebSocket(url);
+  let warnedNotOpen = false;
   
   ws.addEventListener("open", () => {
     console.log("[Net] WebSocket connected");
+    warnedNotOpen = false; // Reset warning flag on reconnect
   });
   
   ws.addEventListener("error", (e) => {
@@ -38,7 +40,10 @@ export function connect(handlers: NetHandlers): { send: (m: ClientMsg) => void; 
   
   const send = (m: ClientMsg) => {
     if (ws.readyState !== WebSocket.OPEN) {
-      console.warn("[Net] Cannot send message, WebSocket not open. State:", ws.readyState);
+      if (!warnedNotOpen) {
+        console.warn("[Net] Cannot send message, WebSocket not open. State:", ws.readyState);
+        warnedNotOpen = true;
+      }
       return;
     }
     const encoded = encode(m);
