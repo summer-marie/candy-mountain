@@ -4,6 +4,7 @@ import { drawScene } from "./game/render";
 import { loadOrCreateCosmetics } from "./game/cosmetics";
 import { loadAssets } from "./game/assets";
 import { connect } from "./net";
+import { mountChatPanel } from "./ui/ChatPanel";
 
 const app = document.getElementById("app")!;
 const canvas = document.createElement("canvas");
@@ -20,10 +21,13 @@ world.selfCosmetics = cosmetics;
 
 let opening: { url: string; start: number } | null = null;
 
+const chatHandlers = { onChat: (msg: any) => {}, onHistory: (msgs: any[]) => {} };
 const net = connect({
   onWelcome: (id, spawn) => { world.selfId = id; world.self.x = spawn.x; world.self.y = spawn.y; net.send({ t: "hello", cosmetics }); },
   onState: (msg) => applyState(world, msg.players, msg.spots, msg.charge),
   onOpen: (url) => { opening = { url, start: performance.now() }; },
+  onChat: (msg) => chatHandlers.onChat(msg),
+  onHistory: (msgs) => chatHandlers.onHistory(msgs),
 });
 
 async function start() {
@@ -50,3 +54,8 @@ async function start() {
   requestAnimationFrame(frame);
 }
 start();
+
+// Mount chat panel
+const panel = mountChatPanel(app, net);
+chatHandlers.onChat = panel.onChat;
+chatHandlers.onHistory = panel.onHistory;
